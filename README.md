@@ -5,7 +5,24 @@
 ```bash
 composer install
 
+cp .env.example .env
+
+php artisan key:generate
+
+```
+
+Update your .env file with your application URL (APP_URL), database credentials (DB_*), and mail settings (MAIL_*).
+
+
+Link storage, run database migrations, and optimize the application:
+
+```bash
+php artisan storage:link
+
 php artisan migrate
+
+php artisan optimize
+
 ```
 
 ## Enable 2FA
