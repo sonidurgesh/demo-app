@@ -23,6 +23,15 @@ php artisan optimize:clear
 
 ```
 
+## Test Cases
+
+```bash
+php artisan test
+
+
+```
+
+
 ## Enable 2FA
 
 1. Install an authenticator app (like Google Authenticator or Authy) on your phone.
