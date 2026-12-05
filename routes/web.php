@@ -47,6 +47,7 @@ Route::middleware(['auth'])->group(function () {
         ->name('profile.photo');
 
     // Minors
-    Route::resource('miners', MinerController::class);
+    Route::resource('miners', MinerController::class)
+        ->middlewareFor(['store', 'update'], 'throttle:pool-update');
 
 });

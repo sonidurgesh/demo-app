@@ -106,6 +106,73 @@ class MinerSecurityTest extends TestCase
         ]);
     }
 
+    public function test_miner_store_is_rate_limited(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($user)
+                ->post(route('miners.store'), $this->minerPayload())
+                ->assertRedirect(route('miners.index'));
+        }
+
+        $this->actingAs($user)
+            ->post(route('miners.store'), $this->minerPayload())
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseCount('miners', 5);
+    }
+
+    public function test_miner_update_is_rate_limited(): void
+    {
+        $owner = User::factory()->create();
+        $miner = $this->createMinerFor($owner);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($owner)
+                ->put(route('miners.update', $miner), $this->minerPayload())
+                ->assertRedirect(route('miners.index'));
+        }
+
+        $this->actingAs($owner)
+            ->put(route('miners.update', $miner), $this->minerPayload(['pool_url' => 'stratum+ssl://late.example.com:443']))
+            ->assertTooManyRequests();
+
+        $this->assertDatabaseMissing('miners', ['pool_url' => 'stratum+ssl://late.example.com:443']);
+    }
+
+    public function test_rate_limit_is_per_user(): void
+    {
+        $first  = User::factory()->create();
+        $second = User::factory()->create();
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->actingAs($first)->post(route('miners.store'), $this->minerPayload());
+        }
+
+        $this->actingAs($first)
+            ->post(route('miners.store'), $this->minerPayload())
+            ->assertTooManyRequests();
+
+        $this->actingAs($second)
+            ->post(route('miners.store'), $this->minerPayload())
+            ->assertRedirect(route('miners.index'));
+    }
+
+    /**
+     * Valid miner form payload.
+     */
+    private function minerPayload(array $overrides = []): array
+    {
+        return array_merge([
+            'name'        => 'Rig 02',
+            'ip_address'  => '192.168.1.20',
+            'pool_url'    => 'stratum+tcp://pool.example.com:3333',
+            'worker_name' => 'worker02',
+            'status'      => 1,
+        ], $overrides);
+    }
+
     public function test_php_file_disguised_as_jpg_is_rejected(): void
     {
         Storage::fake('local');
