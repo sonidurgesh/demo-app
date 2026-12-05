@@ -3,7 +3,9 @@ namespace App\Http\Controllers;
 
 use App\Traits\ImageUploadTrait;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ProfileController extends Controller
 {
@@ -29,26 +31,44 @@ class ProfileController extends Controller
         ]);
 
         $user = auth()->user();
+        $path = null;
 
-        // Validate, re-encode and store image
-        $path = $this->validateAndStoreImage(
-            $request->file('profile_photo'),
-            'profile-photos',
-            2048,
-            'local'
-        );
+        try {
+            // Validate, re-encode and store image
+            $path = $this->validateAndStoreImage(
+                $request->file('profile_photo'),
+                'profile-photos',
+                2048,
+                'local'
+            );
 
-        // Delete previous profile picture.
-        if ($user->profile_photo_path) {
-            Storage::disk('local')->delete($user->profile_photo_path);
+            $oldPath = $user->profile_photo_path;
+
+            $user->profile_photo_path = $path;
+            $user->save();
+
+            // Delete previous profile picture
+            if ($oldPath) {
+                Storage::disk('local')->delete($oldPath);
+            }
+
+            return redirect()
+                ->route('profile.show')
+                ->with('success', 'Profile picture updated successfully.');
+        } catch (ValidationException $ex) {
+            throw $ex;
+        } catch (\Throwable $ex) {
+            // Remove the newly stored file if saving the user failed.
+            if ($path) {
+                Storage::disk('local')->delete($path);
+            }
+
+            Log::error('Failed to update profile photo.', ['user_id' => $user->id, 'exception' => $ex]);
+
+            return redirect()
+                ->route('profile.show')
+                ->with('error', 'Failed to update profile picture. Please try again.');
         }
-
-        $user->profile_photo_path = $path;
-        $user->save();
-
-        return redirect()
-            ->route('profile.show')
-            ->with('success', 'Profile picture updated successfully.');
     }
 
     /**
@@ -58,16 +78,24 @@ class ProfileController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->profile_photo_path) {
-            Storage::disk('local')->delete($user->profile_photo_path);
+        try {
+            if ($user->profile_photo_path) {
+                Storage::disk('local')->delete($user->profile_photo_path);
 
-            $user->profile_photo_path = null;
-            $user->save();
+                $user->profile_photo_path = null;
+                $user->save();
+            }
+
+            return redirect()
+                ->route('profile.show')
+                ->with('success', 'Profile picture removed successfully.');
+        } catch (\Throwable $ex) {
+            Log::error('Failed to remove profile photo.', ['user_id' => $user->id, 'exception' => $ex]);
+
+            return redirect()
+                ->route('profile.show')
+                ->with('error', 'Failed to remove profile picture. Please try again.');
         }
-
-        return redirect()
-            ->route('profile.show')
-            ->with('success', 'Profile picture removed successfully.');
     }
 
     /**
@@ -79,16 +107,16 @@ class ProfileController extends Controller
 
         $path = $user->profile_photo_path;
 
-        // Check whether profile photo exists.
+        // Check profile photo exists
         abort_if(empty($path), 404);
 
-        // Allow only profile photos.
+        // Allow only profile photos
         abort_unless(str_starts_with($path, 'profile-photos/'), 404);
 
-        // Check whether file exists.
+        // Check file exists
         abort_unless(Storage::disk('local')->exists($path), 404);
 
-        // Return private image.
+        // Return private image
         return Storage::disk('local')->response($path);
     }
 
