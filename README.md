@@ -75,7 +75,7 @@ php artisan test
 
 5. **Firewall and Server Security**
    - Configure UFW to allow only required ports (SSH, HTTP and HTTPS).
-   - Restrict public access to MySQL and Redis.
+   - Restrict public access to MySQL.
    - Disable root SSH login and enable SSH key authentication.
    - Apply security updates and restrict sensitive file access.
 
