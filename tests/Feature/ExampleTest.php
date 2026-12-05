@@ -8,12 +8,19 @@ use Tests\TestCase;
 class ExampleTest extends TestCase
 {
     /**
-     * A basic test example.
+     * Guests visiting the home page end up on the login page.
      */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_guest_is_redirected_to_login_from_home_page(): void
     {
-        $response = $this->get('/');
+        // "/" redirects to the dashboard, which requires auth and redirects to login.
+        $this->get('/')->assertRedirect(route('dashboard'));
 
-        $response->assertStatus(200);
+        $this->get(route('dashboard'))->assertRedirect(route('login'));
+
+        // The login page itself loads.
+        $this->followingRedirects()
+            ->get('/')
+            ->assertOk()
+            ->assertViewIs('auth.login');
     }
 }
